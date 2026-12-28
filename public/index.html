@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>WhatsApp Checker</title>
+<style>
+  :root { color-scheme:dark; --bg:#0c0c0c; --bar:#1f1f1f; --line:#2b3a2f; --green:#3dff7c; --dim:#7fa58a; --text:#d6e6da; --yellow:#f9f1a5; --red:#ff6b74; --cyan:#61d6d6 }
+  * { box-sizing:border-box } [hidden] { display:none !important }
+  body { margin:0; background:#000; color:var(--text); font:15px/1.5 "Cascadia Mono",Consolas,"Courier New",monospace }
+  main { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; height:100vh; padding:12px }
+  .win { display:flex; flex-direction:column; min-height:0; background:var(--bg); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+  .title { flex:none; display:flex; align-items:center; gap:10px; background:var(--bar); padding:8px 14px; font-size:13px }
+  .title b { background:#012456; color:#fff; padding:0 5px; border-radius:3px } .title i { margin-left:auto; font-style:normal; letter-spacing:12px; color:var(--dim) }
+  .body { flex:1; min-height:0; overflow:auto; padding:14px 16px; scrollbar-color:#3a4a3f transparent }
+  h1 { font:inherit; margin:0 } p { margin:0 0 10px } .muted { color:var(--dim) }
+  .block { margin-top:20px } .ps { color:var(--yellow) } .cmd { color:var(--green) }
+  #status { overflow-wrap:anywhere }
+  #qr { display:block; width:280px; max-width:100%; margin:12px 0; background:#fff }
+  textarea { display:block; width:100%; min-height:120px; margin:8px 0; padding:8px 12px; font:inherit; color:var(--green); caret-color:var(--green); background:transparent; border:0; border-left:2px solid var(--green); resize:vertical }
+  textarea::placeholder { color:#5f7d68 }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px }
+  button, .btn { font:inherit; padding:5px 12px; background:transparent; color:var(--text); border:1px solid #4a5f50; border-radius:0; cursor:pointer; text-decoration:none; display:inline-block }
+  button:hover:enabled, .btn:hover { background:var(--green); border-color:var(--green); color:#000 }
+  button.main { color:var(--green); border-color:var(--green) } button.main:hover:enabled { color:#000 }
+  button:disabled { opacity:.45; cursor:default }
+  :focus-visible { outline:2px solid var(--cyan); outline-offset:2px } textarea:focus-visible { outline:0; border-left-color:var(--cyan) }
+  #error { color:var(--red); margin:12px 0 0 }
+  table { width:100%; border-collapse:collapse; margin:10px 0 } th { text-align:left; font-weight:400; color:var(--green) } td { padding:3px 0; vertical-align:top; overflow-wrap:anywhere } td:last-child, th:last-child { padding-left:12px; width:50% }
+  td .muted { font-size:13px }
+  .yes { color:var(--green) } .no { color:var(--red) } .invalid, .unknown { color:var(--yellow) } .checking { color:var(--cyan) } .waiting { color:var(--dim) }
+  .cursor { display:inline-block; width:9px; height:1.1em; background:var(--green); vertical-align:text-bottom; animation:blink 1s steps(1) infinite } @keyframes blink { 50% { opacity:0 } }
+  #stream { flex:1; min-height:0; margin:0; padding:10px 14px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; font:13px/1.4 "Cascadia Mono",Consolas,monospace; color:#2fae5a; white-space:pre }
+  #stream div { flex:none } #stream .hit { color:#000; background:var(--green) } #stream .miss { color:#000; background:var(--red) } #stream .warn { color:#000; background:var(--yellow) }
+  @media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); height:auto } .body { overflow:visible } .side { height:220px } }
+  @media (prefers-reduced-motion:reduce) { .cursor { animation:none } }
+</style>
+</head>
+<body>
+<main>
+  <div class="win">
+    <div class="title"><b>&gt;_</b><h1>WhatsApp Checker</h1><i aria-hidden="true">—□✕</i></div>
+    <div class="body">
+      <div><span class="ps">PS C:\WhatsApp&gt;</span> <span class="cmd">Get-Connection</span></div>
+      <div id="status" role="status">Загрузка…</div>
+      <button id="logout" style="margin-top:8px" hidden>Отключить</button>
+
+      <section id="login" class="block" hidden>
+        <div><span class="ps">PS C:\WhatsApp&gt;</span> <span class="cmd">Connect-WhatsApp</span></div>
+        <p>На телефоне: WhatsApp → «Связанные устройства» → «Привязка устройства», наведи камеру на код.</p>
+        <p class="invalid">ВНИМАНИЕ: проверка нарушает правила WhatsApp, аккаунт могут заблокировать. Лучше взять запасной номер.</p>
+        <img id="qr" alt="QR-код для входа в WhatsApp">
+      </section>
+
+      <section class="block">
+        <label for="numbers"><span class="ps">PS C:\WhatsApp&gt;</span> <span class="cmd">Test-Number</span> <span class="muted">-Список</span></label>
+        <textarea id="numbers" spellcheck="false" placeholder="+7 999 123-45-67&#10;8 999 765 43 21" aria-describedby="hint"></textarea>
+        <div id="hint" class="muted"># Каждый номер с новой строки, до 100 за раз. Не из России: с плюсом и кодом страны.</div>
+        <div class="row"><button id="check" class="main">Проверить (Ctrl+Enter)</button><button id="stop" hidden>Остановить</button></div>
+        <p id="error" role="alert" hidden></p>
+      </section>
+
+      <section id="results" class="block" hidden>
+        <div><span class="ps">PS C:\WhatsApp&gt;</span> <span class="cmd">Get-Result</span></div>
+        <div id="summary"></div>
+        <table><thead><tr><th>Номер<br>-----</th><th>WhatsApp<br>--------</th></tr></thead><tbody id="rows"></tbody></table>
+        <a id="csv" class="btn" href="/api/results.csv">Скачать таблицу</a>
+      </section>
+      <div class="block" aria-hidden="true"><span class="ps">PS C:\WhatsApp&gt;</span> <span class="cursor"></span></div>
+    </div>
+  </div>
+
+  <div class="win side" aria-hidden="true">
+    <div class="title"><b>&gt;_</b><span id="streamTitle">dir /s</span><i>—□✕</i></div>
+    <div id="stream"></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const LABEL = { yes:'[+] есть', no:'[-] нет', invalid:'[!] неверный номер', unknown:'[?] не удалось проверить', checking:'[~] проверяю…', waiting:'[ ] в очереди' };
+let last = '', busy = false;
+
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+
+async function post(url, body = {}) {
+  showError('');
+  try {
+    const res = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+    if (!res.ok) showError((await res.json()).error);
+  } catch { showError('Программа не отвечает. Запусти start.bat ещё раз.'); }
+  await refresh();
+}
+
+function cell(row, text, cls) { const td = row.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; }
+
+// --- Бегущая панель: строки случайные, это украшение. Настоящие только выделенные цветом итоги.
+const rnd = n => Math.floor(Math.random() * n);
+const hex = n => Array.from({ length:n }, () => rnd(16).toString(16)).join('');
+const two = n => String(n).padStart(2, '0');
+const pick = list => list[rnd(list.length)];
+const FAKE = [
+  () => `${two(1 + rnd(28))}.${two(1 + rnd(12))}.2026  ${two(rnd(24))}:${two(rnd(60))}  ${String(rnd(9999999)).padStart(10)}  ${pick(['node','sess','pkt','key','sync','cache'])}_${hex(6)}.${pick(['dll','dat','sys','bin','log'])}`,
+  () => `${two(1 + rnd(28))}.${two(1 + rnd(12))}.2026  ${two(rnd(24))}:${two(rnd(60))}   <DIR>      ${hex(8)}`,
+  () => `0x${hex(8)}  ${Array.from({ length:8 }, () => hex(2)).join(' ')}`,
+  () => ` C:\\WhatsApp\\${pick(['net','core','index','tmp'])}\\${hex(4)}\\${hex(8)}`
+];
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function push(text, cls) {
+  const line = document.createElement('div');
+  line.textContent = text;
+  if (cls) line.className = cls;
+  $('stream').append(line);
+  while ($('stream').childElementCount > 120) $('stream').firstChild.remove();
+}
+function burst(n) { while (n--) push(pick(FAKE)()); }
+burst(100);
+if (!calm) setInterval(() => { if (!document.hidden) burst(busy ? 4 : 1); }, 50);
+
+let reported = new Set();
+function report(items) {
+  if (!items.some(i => reported.has(i.input + i.status))) reported = new Set();
+  for (const i of items) {
+    const key = i.input + i.status;
+    if (['waiting', 'checking'].includes(i.status) || reported.has(key)) continue;
+    reported.add(key);
+    push(`>>> ${i.phone ?? i.input}  ${LABEL[i.status]}`, { yes:'hit', no:'miss' }[i.status] ?? 'warn');
+  }
+}
+
+function render({ whatsapp: wa, running, items }) {
+  const open = wa.connection === 'open';
+  busy = running;
+  $('status').textContent = open ? `[+] WhatsApp подключён${wa.account ? ': ' + wa.account : ''}`
+    : wa.connection === 'qr' ? '[ ] Нужно войти'
+    : wa.connection === 'error' ? '[-] ' + (wa.message || 'Ошибка')
+    : '[~] ' + (wa.message || 'Подключаюсь…');
+  $('status').className = open ? 'yes' : wa.connection === 'error' ? 'no' : 'unknown';
+  $('logout').hidden = !(open || wa.connection === 'error');
+  $('login').hidden = wa.connection !== 'qr';
+  if (wa.qr) $('qr').src = wa.qr;
+  $('check').disabled = !open || running;
+  $('stop').hidden = !running;
+  $('results').hidden = !items.length;
+  $('csv').hidden = running;
+  $('streamTitle').textContent = running ? 'scan --fast' : 'dir /s';
+  const done = items.filter(i => !['waiting', 'checking'].includes(i.status)).length;
+  const yes = items.filter(i => i.status === 'yes').length;
+  const filled = items.length ? Math.round(done / items.length * 20) : 0;
+  $('summary').textContent = `[${'#'.repeat(filled)}${'.'.repeat(20 - filled)}] ${done} из ${items.length}, есть в WhatsApp: ${yes}`;
+  $('rows').replaceChildren(...items.map(item => {
+    const row = document.createElement('tr');
+    const first = cell(row, item.phone ?? item.input);
+    if (item.note) { const note = document.createElement('div'); note.className = 'muted'; note.textContent = '# ' + item.note; first.append(note); }
+    cell(row, LABEL[item.status], item.status);
+    return row;
+  }));
+  report(items);
+}
+
+async function refresh() {
+  try {
+    const text = await (await fetch('/api/state')).text();
+    if (text !== last) { last = text; render(JSON.parse(text)); }
+  } catch {
+    last = ''; busy = false;
+    $('status').textContent = '[-] Программа закрыта. Запусти start.bat';
+    $('status').className = 'no';
+    $('check').disabled = true;
+  }
+}
+
+$('check').onclick = () => post('/api/check', { text: $('numbers').value });
+$('numbers').onkeydown = e => { if (e.ctrlKey && e.key === 'Enter' && !$('check').disabled) $('check').click(); };
+$('stop').onclick = () => post('/api/stop');
+$('logout').onclick = () => { if (confirm('Отключить этот аккаунт WhatsApp от программы?')) post('/api/logout'); };
+(async function loop() { await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>
