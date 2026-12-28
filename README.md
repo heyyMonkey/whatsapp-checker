@@ -12,6 +12,7 @@ So basically, it's a WhatsApp number checker. It's mostly useful for vibecoders 
 - Check one number or a list of up to 100 per run
 - Cleans up spaces, brackets and dashes, and removes duplicates
 - Never shows a connection error as "not on WhatsApp"
+- Copy any number that is on WhatsApp with one click
 - Download the results as a CSV file for Excel
 - Doesn't send messages to anyone
 
