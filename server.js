@@ -18,12 +18,12 @@ export function createApp(wa, { pause = randomPause } = {}) {
   let job = { running: false, stopped: false, items: [] };
 
   function startCheck(text) {
-    if (job.running) return 'Проверка уже идёт';
-    if (wa.state.connection !== 'open') return 'Сначала подключи WhatsApp';
+    if (job.running) return 'A check is already running';
+    if (wa.state.connection !== 'open') return 'Connect WhatsApp first';
     const items = parseNumbers(text);
     const count = items.filter(i => i.phone).length;
-    if (!items.length) return 'Введи хотя бы один номер';
-    if (count > MAX_NUMBERS) return `За один запуск можно проверить до ${MAX_NUMBERS} номеров, а в списке ${count}`;
+    if (!items.length) return 'Enter at least one number';
+    if (count > MAX_NUMBERS) return `You can check up to ${MAX_NUMBERS} numbers per run, but the list has ${count}`;
     for (const item of items) item.status = 'waiting';
     const current = { running: true, stopped: false, items };
     job = current;
@@ -38,10 +38,10 @@ export function createApp(wa, { pause = randomPause } = {}) {
       res.end(typeof body === 'string' ? body : JSON.stringify(body));
     };
     try {
-      // Чужие сайты не должны управлять программой через браузер пользователя
-      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Запрещено' });
+      // Other websites must not control the app through the user's browser
+      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) return send(403, { error: 'Forbidden' });
       if (req.method === 'POST' && req.headers['content-type'] !== 'application/json') {
-        return send(415, { error: 'Нужен JSON' });
+        return send(415, { error: 'JSON required' });
       }
       switch (`${req.method} ${req.url}`) {
         case 'GET /':
@@ -64,7 +64,7 @@ export function createApp(wa, { pause = randomPause } = {}) {
           await wa.logout();
           return send(200, { ok: true });
         default:
-          return send(404, { error: 'Не найдено' });
+          return send(404, { error: 'Not found' });
       }
     } catch (error) {
       send(error.status ?? 500, { error: error.message });
@@ -78,13 +78,13 @@ async function readJson(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw fail('Слишком большой список');
+    if (size > MAX_BODY) throw fail('The list is too large');
     chunks.push(chunk);
   }
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
   } catch {
-    throw fail('Неверный запрос');
+    throw fail('Invalid request');
   }
 }
 
@@ -102,16 +102,16 @@ async function main() {
     if (error.code !== 'EADDRINUSE') throw error;
     const running = await fetch(`${url}/api/state`).then(r => r.json()).catch(() => null);
     if (running?.app === 'whatsapp-checker') {
-      console.log('Программа уже запущена, открываю страницу.');
+      console.log('The app is already running, opening the page.');
       openBrowser(url);
     } else {
-      console.error(`Порт ${PORT} занят другой программой.`);
+      console.error(`Port ${PORT} is used by another program.`);
       process.exitCode = 1;
     }
   });
-  // Подключаемся только после захвата порта: две копии с одним входом выбивали бы друг друга
+  // Connect only once we own the port: two copies with one login would kick each other out
   server.listen(PORT, '127.0.0.1', async () => {
-    console.log(`Открыто: ${url}\nНе закрывай это окно, пока пользуешься программой.`);
+    console.log(`Open: ${url}\nKeep this window open while you use the app.`);
     openBrowser(url);
     try {
       await wa.start();

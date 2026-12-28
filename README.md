@@ -15,8 +15,6 @@ So basically, it's a WhatsApp number checker. It's mostly useful for vibecoders 
 - Download the results as a CSV file for Excel
 - Doesn't send messages to anyone
 
-The interface is in Russian.
-
 ## How to run (Windows)
 
 1. Install [Node.js](https://nodejs.org) 20 or newer.
@@ -31,10 +29,10 @@ On macOS or Linux, run `npm install` and `npm start`, then open http://127.0.0.1
 
 | Shown in the app | Meaning |
 | --- | --- |
-| `[+] есть` | On WhatsApp |
-| `[-] нет` | Not on WhatsApp |
-| `[!] неверный номер` | Invalid number |
-| `[?] не удалось проверить` | Could not check |
+| `[+] yes` | On WhatsApp |
+| `[-] no` | Not on WhatsApp |
+| `[!] invalid number` | Invalid number |
+| `[?] could not check` | Could not check |
 
 ## Good to know
 
@@ -44,7 +42,7 @@ On macOS or Linux, run `npm install` and `npm start`, then open http://127.0.0.1
 
 ## Privacy
 
-The app runs on your computer. The numbers are sent only to WhatsApp to check them. Your WhatsApp login is saved in the `data` folder: **never share or upload that folder**. The "Отключить" button logs out and deletes it.
+The app runs on your computer. The numbers are sent only to WhatsApp to check them. Your WhatsApp login is saved in the `data` folder: **never share or upload that folder**. The "Disconnect" button logs out and deletes it.
 
 ## Tests
 
